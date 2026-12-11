@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1e40af"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="url(#g)"/>
+  <g stroke="#dbeafe" stroke-width="5" stroke-linecap="round">
+    <line x1="44" y1="22" x2="44" y2="32"/><line x1="64" y1="22" x2="64" y2="32"/><line x1="84" y1="22" x2="84" y2="32"/>
+    <line x1="44" y1="96" x2="44" y2="106"/><line x1="64" y1="96" x2="64" y2="106"/><line x1="84" y1="96" x2="84" y2="106"/>
+    <line x1="22" y1="44" x2="32" y2="44"/><line x1="22" y1="64" x2="32" y2="64"/><line x1="22" y1="84" x2="32" y2="84"/>
+    <line x1="96" y1="44" x2="106" y2="44"/><line x1="96" y1="64" x2="106" y2="64"/><line x1="96" y1="84" x2="106" y2="84"/>
+  </g>
+  <rect x="32" y="32" width="64" height="64" rx="10" fill="#0f172a" stroke="#dbeafe" stroke-width="4"/>
+  <polyline points="38,70 50,70 56,52 64,84 72,60 78,70 90,70" fill="none" stroke="#34d399" stroke-width="5"
+            stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

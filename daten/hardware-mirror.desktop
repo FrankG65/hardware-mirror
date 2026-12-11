@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hardware-Mirror
+GenericName=Hardware-Übersicht und Sensoren
+Comment=Hardware-Übersicht und Sensormonitor im Stil von HWiNFO
+Exec=hardware-mirror
+Icon=hardware-mirror
+Terminal=false
+Categories=System;Monitor;HardwareSettings;GTK;
+Keywords=Sensoren;Temperatur;Lüfter;Spannung;Hardware;HWiNFO;CPU;GPU;RAM;
+StartupNotify=true
