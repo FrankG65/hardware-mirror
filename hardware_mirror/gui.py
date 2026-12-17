@@ -59,12 +59,25 @@ def einstellungen_laden():
 
 
 def einstellungen_speichern(daten):
+    """Schreibt über eine Zwischendatei: Wird der Rechner mitten im Schreiben ausgeschaltet, bleibt die alte
+    Datei vollständig erhalten statt halb leer."""
     try:
         os.makedirs(os.path.dirname(einstellungen_datei()), exist_ok=True)
-        with open(einstellungen_datei(), "w", encoding="utf-8") as f:
+        zwischen = einstellungen_datei() + ".tmp"
+        with open(zwischen, "w", encoding="utf-8") as f:
             json.dump(daten, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(zwischen, einstellungen_datei())
     except (OSError, IOError):
         pass
+
+
+def ist_wayland():
+    """Läuft dieses Programm (dieser Prozess) als Wayland-Fenster? Dann darf es seine Fensterposition weder
+    abfragen noch setzen – das entscheidet allein der Compositor (GNOME, KDE …)."""
+    anzeige = Gdk.Display.get_default()
+    return anzeige is not None and "Wayland" in type(anzeige).__name__
 
 
 # Schriftstile als Pango-Markup, weil GTK 3.18 (Ubuntu 16.04) die CSS-Eigenschaft font-size nicht kennt
@@ -158,12 +171,21 @@ def zeichne_verlauf(cr, breite, hoehe, werte, farbe=None, achsen=False, art=None
 
 
 class Diagrammfenster(Gtk.Window):
-    def __init__(self, app, sensor):
+    def __init__(self, app, sensor, zustand=None):
         Gtk.Window.__init__(self, title="{} – {}".format(tr(sensor.name), tr(sensor.gruppe.name)))
         self.app = app
         self.sensor = sensor
-        self.set_default_size(720, 360)
+        self.geschlossen = False
+        zustand = zustand or {}
+        groesse = zustand.get("groesse") or [720, 360]
+        self.set_default_size(max(300, int(groesse[0])), max(200, int(groesse[1])))
         self.set_transient_for(app.fenster)
+        pos = zustand.get("position")
+        if pos and not ist_wayland():
+            self.move(*hilfen.position_pruefen(pos, groesse, monitore(self.get_screen())))
+        # Größe und Stelle merken, damit das Verlaufsfenster nach einem Neustart wieder so dasteht
+        self.connect("configure-event", lambda *a: self.app.verlaeufe_merken() and False)
+        self.connect("delete-event", self._schliessen)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         box.set_border_width(10)
         self.kopf = _label(tr(""), "hb-abschnitt")
@@ -176,6 +198,17 @@ class Diagrammfenster(Gtk.Window):
         self.add(box)
         self.aktualisieren()
         self.show_all()
+
+    def _schliessen(self, *a):
+        self.geschlossen = True
+        self.app.verlaeufe_merken()
+        return False
+
+    def zustand(self):
+        z = {"kennung": self.sensor.kennung, "groesse": list(self.get_size())}
+        if not ist_wayland():
+            z["position"] = list(self.get_position())
+        return z
 
     def aktualisieren(self):
         s = self.sensor
@@ -219,7 +252,10 @@ class Hud(Gtk.Window):
     def __init__(self, app):
         Gtk.Window.__init__(self, title=tr("Hardware-Mirror HUD"))
         self.app = app
-        self.schrift = 1.0
+        try:
+            self.schrift = max(0.7, min(2.5, float(app.einstellungen.get("hud_schrift", 1.0))))
+        except (TypeError, ValueError):
+            self.schrift = 1.0
         self.set_decorated(False)
         self.set_keep_above(True)
         self.set_skip_taskbar_hint(True)
@@ -327,15 +363,13 @@ class Hud(Gtk.Window):
         return (natuerlich.width, natuerlich.height)
 
     def position_zuruecksetzen(self):
-        self.app.einstellungen.pop("hud_position", None)
-        self.app.einstellungen.pop("hud_rand", None)
         if self.layer_shell:
             from gi.repository import GtkLayerShell
             GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 40)
             GtkLayerShell.set_margin(self, GtkLayerShell.Edge.RIGHT, 20)
         else:
             self.move(*hud_startposition(self.get_screen(), None, self._groesse()))
-        einstellungen_speichern(self.app.einstellungen)
+        self.app.einstellung_setzen({"hud_position": None, "hud_rand": None})
 
     def _ziehen(self, widget, ereignis):
         if not self._zug:
@@ -346,16 +380,18 @@ class Hud(Gtk.Window):
             from gi.repository import GtkLayerShell
             GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, max(0, start[0] + dy))
             GtkLayerShell.set_margin(self, GtkLayerShell.Edge.RIGHT, max(0, start[1] - dx))
-            self.app.einstellungen["hud_rand"] = [max(0, start[0] + dy), max(0, start[1] - dx)]
+            self._neue_stelle = {"hud_rand": [max(0, start[0] + dy), max(0, start[1] - dx)]}
         else:
             self.move(start[0] + dx, start[1] + dy)
-            self.app.einstellungen["hud_position"] = [start[0] + dx, start[1] + dy]
+            self._neue_stelle = {"hud_position": [start[0] + dx, start[1] + dy]}
         return True
 
     def _loslassen(self, widget, ereignis):
         if ereignis.button == 1 and self._zug:
             self._zug = None
-            self.app.position_speichern(self.app.einstellungen.get("hud_position"))
+            if getattr(self, "_neue_stelle", None):
+                self.app.einstellung_setzen(self._neue_stelle)
+                self._neue_stelle = None
             if self.get_window():
                 self.get_window().set_cursor(None)
         return True
@@ -363,6 +399,15 @@ class Hud(Gtk.Window):
     def doppelklick(self):
         """Doppelklick aufs HUD: Hauptfenster wieder anzeigen (z. B. wenn es minimiert ist)."""
         self.app.hauptfenster_zeigen()
+
+    def test_aendern(self, schrift, dx, dy):
+        """Für den Selbsttest: wie „Schrift größer/kleiner“ im Menü und Verschieben mit der Maus."""
+        if schrift:
+            self._schrift(schrift)
+        if (dx or dy) and not self.layer_shell:
+            x, y = self.get_position()
+            self.move(x + dx, y + dy)
+            self.app.einstellung_setzen({"hud_position": [x + dx, y + dy]})
 
     def ist_sichtbar(self):
         w = self.get_window()
@@ -373,7 +418,8 @@ class Hud(Gtk.Window):
                 if self.raster.get_child_at(0, i) is not None]
 
     def _schrift(self, d):
-        self.schrift = max(0.7, min(2.5, self.schrift + d))
+        self.schrift = round(max(0.7, min(2.5, self.schrift + d)), 2)
+        self.app.einstellung_setzen({"hud_schrift": self.schrift})
         self.neu_aufbauen()
 
     def neu_aufbauen(self):
@@ -419,6 +465,8 @@ def hud_extern_noetig():
     Gibt es keine Overlay-Ebene (gtk-layer-shell) und XWayland ist da, läuft das HUD als eigener X11-Prozess."""
     if os.environ.get("HARDWARE_MIRROR_HUD_INTERN"):
         return False
+    if os.environ.get("HARDWARE_MIRROR_HUD_EXTERN"):     # Testhilfe: HUD-Prozess auch unter X11 prüfen
+        return True
     anzeige = Gdk.Display.get_default()
     if anzeige is None or "Wayland" not in type(anzeige).__name__ or not os.environ.get("DISPLAY"):
         return False
@@ -436,7 +484,7 @@ class ExternesHud(object):
     """Stellvertreter im Hauptprogramm für das HUD im eigenen XWayland-Prozess.
 
     Austausch über Textzeilen: Hauptprogramm → HUD: NEU, VORN, FOTO <Datei>, ENDE;
-    HUD → Hauptprogramm: ZEILEN <json>, ORDNEN, SEITE <name>, SCHLIESSEN.
+    HUD → Hauptprogramm: ZEILEN <json>, SETZEN <json>, ORDNEN, SEITE <name>, SCHLIESSEN.
     """
 
     def __init__(self, app):
@@ -445,7 +493,7 @@ class ExternesHud(object):
         self.namen = []
         umgebung = dict(os.environ, GDK_BACKEND="x11")
         befehl = [sys.executable, "-B", os.path.realpath(sys.argv[0]), "--hud-prozess", "--sprache", sprache.aktuell()]
-        einstellungen_speichern(app.einstellungen)
+        app.jetzt_speichern()
         self.p = subprocess.Popen(befehl, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=umgebung,
                                   universal_newlines=True, bufsize=1)
         GLib.io_add_watch(self.p.stdout.fileno(), GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, self._lesen)
@@ -466,6 +514,11 @@ class ExternesHud(object):
         if befehl == "ZEILEN":
             self.namen = json.loads(rest)
             self.sichtbar = True
+        elif befehl == "SETZEN":
+            try:
+                self.app.einstellung_setzen(json.loads(rest))
+            except ValueError:
+                pass
         elif befehl == "ORDNEN":
             self.app.hud_ordnen()
         elif befehl == "ZEIGEN":
@@ -477,7 +530,7 @@ class ExternesHud(object):
         return True
 
     def neu_aufbauen(self):
-        einstellungen_speichern(self.app.einstellungen)
+        self.app.jetzt_speichern()
         self._senden("NEU")
 
     def aktualisieren(self):
@@ -494,6 +547,9 @@ class ExternesHud(object):
 
     def doppelklick(self):
         self._senden("TESTDOPPELKLICK")
+
+    def test_aendern(self, schrift, dx, dy):
+        self._senden("TESTAENDERN {} {} {}".format(schrift, dx, dy))
 
     def ist_sichtbar(self):
         return self.sichtbar and self.p.poll() is None
@@ -563,6 +619,9 @@ class HudProzessApp(object):
             self.hud.present()
         elif befehl == "TESTDOPPELKLICK":
             self.hud.doppelklick()
+        elif befehl == "TESTAENDERN":
+            a, b, c = rest.split()
+            self.hud.test_aendern(float(a), int(b), int(c))
         elif befehl == "FOTO":
             GLib.timeout_add(300, lambda: (fenster_foto(self.hud, rest), False)[1])
         return True
@@ -571,12 +630,16 @@ class HudProzessApp(object):
         a = self.einstellungen.get("hud_auswahl")
         return a if a is not None else bericht.standard_hud_auswahl(self.sammler.gruppen)
 
-    def position_speichern(self, pos):
-        # nur die Position zurückschreiben – alles andere gehört dem Hauptprogramm
-        daten = einstellungen_laden()
-        if pos:
-            daten["hud_position"] = list(pos)
-        einstellungen_speichern(daten)
+    def einstellung_setzen(self, werte):
+        """Das Hauptprogramm verwaltet die Einstellungsdatei. Das HUD schickt ihm nur seine Änderungen (Position,
+        Schriftgröße). Würde es die Datei selbst schreiben, überschriebe das Hauptprogramm sie beim nächsten
+        Speichern mit seinem älteren Stand – die HUD-Position ginge nach einem Neustart verloren."""
+        for k, v in werte.items():
+            if v is None:
+                self.einstellungen.pop(k, None)
+            else:
+                self.einstellungen[k] = v
+        self._senden("SETZEN " + json.dumps(werte, ensure_ascii=False))
 
     def hud_ordnen(self):
         self._senden("ORDNEN")
@@ -624,6 +687,11 @@ class Anwendung(object):
         self.zeilen = {}            # kennung -> TreeIter
         self.kacheln = []
         self._timer = None
+        self._speichern_id = None
+        self._beendet = False
+        self._pos_korrektur = (0, 0)
+        self._pos_ziel = None
+        gemerkte_seite = self.einstellungen.get("seite")   # vor dem Aufbau lesen: der Aufbau meldet „uebersicht“
 
         provider = Gtk.CssProvider()
         provider.load_from_data(CSS)
@@ -631,6 +699,12 @@ class Anwendung(object):
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self._fenster_bauen()
         self._timer_starten()
+        # wie beim letzten Mal: zuletzt gezeigte Seite und offene Verlaufsfenster (nicht bei Tests/Fotos)
+        if not getattr(args, "bildschirmfoto", None) and not getattr(args, "selbsttest", False):
+            if gemerkte_seite in ("uebersicht", "sensoren", "hardware"):
+                self.stapel.set_visible_child_name(gemerkte_seite)
+            self._verlaeufe_oeffnen(self.einstellungen.get("verlauf_fenster") or [])
+        self._signale_abfangen()
         if self.einstellungen.get("hud_aktiv"):
             self.hud_knopf.set_active(True)
         # Testhilfe: HUD-Knopf mehrmals wie mit der Maus anklicken und den Zustand ausgeben
@@ -764,7 +838,19 @@ class Anwendung(object):
             self.fenster.set_icon_name("hardware-mirror")
             groesse = self.einstellungen.get("fenster", [1180, 760])
             self.fenster.set_default_size(groesse[0], groesse[1])
+            pos = self.einstellungen.get("fenster_position")
+            if pos and not ist_wayland():
+                # Unter X11 an die alte Stelle (falls der Monitor noch da ist). Unter Wayland bestimmt der
+                # Compositor die Stelle; Größe und Maximierung werden aber auch dort wiederhergestellt.
+                ziel = hilfen.position_pruefen(pos, groesse, monitore(self.fenster.get_screen()))
+                self.fenster.move(*ziel)
+                self._pos_ziel = ziel
+            if self.einstellungen.get("fenster_maximiert"):
+                self.fenster.maximize()
+            self._maximiert = bool(self.einstellungen.get("fenster_maximiert"))
             self._schliessen_id = self.fenster.connect("delete-event", self._beenden)
+            self.fenster.connect("configure-event", self._fenster_veraendert)
+            self.fenster.connect("window-state-event", self._fenster_zustand)
         else:
             alt = self.fenster.get_child()
             if alt is not None:
@@ -778,6 +864,7 @@ class Anwendung(object):
         self.stapel.add_titled(self._seite_sensoren(), "sensoren", tr("Sensoren"))
         self.stapel.add_titled(self._seite_hardware(), "hardware", tr("Hardware"))
         self.umschalter.set_stack(self.stapel)
+        self.stapel.connect("notify::visible-child-name", lambda *a: self._seite_merken())
         haupt.pack_start(self.stapel, True, True, 0)
         self.status = _label(tr(""), "hb-kachel-klein")
         self.status.set_margin_start(10) if hasattr(self.status, "set_margin_start") else None
@@ -796,10 +883,9 @@ class Anwendung(object):
         sprache.setzen(ziel)
         self.einstellungen["sprache"] = ziel
         seite = self.stapel.get_visible_child_name()
-        breite, hoehe = self.fenster.get_size()
-        self.einstellungen["fenster"] = [breite, hoehe]
-        einstellungen_speichern(self.einstellungen)
+        self.jetzt_speichern()
         hud_an = self.hud is not None
+        verlaeufe = [d.zustand() for d in self.diagramme if d.get_visible() and not d.geschlossen]
         for w in [self.hud, self.ordnen, getattr(self, "info", None)] + list(self.diagramme):
             if w is not None:
                 w.destroy()
@@ -807,6 +893,7 @@ class Anwendung(object):
         self.inventar = inventar.sammeln(self.root_daten)   # Werte mit Zahlen/Zeiten in der neuen Sprache
         self._fenster_bauen()                               # gleiches Fenster, gleiche Stelle
         self.stapel.set_visible_child_name(seite)
+        self._verlaeufe_oeffnen(verlaeufe)
         if self.protokoll:
             self.protokoll_knopf.set_active(True)
         if hud_an:
@@ -831,7 +918,7 @@ class Anwendung(object):
         self.farbschema = aussehen.anwenden(name)
         AKZENT[0] = aussehen.akzent_rgb(self.farbschema)
         self.einstellungen["farbschema"] = self.farbschema
-        einstellungen_speichern(self.einstellungen)
+        self.jetzt_speichern()
         GLib.idle_add(lambda: (self._mindestbreite(), False)[1])
         for w in Gtk.Window.list_toplevels():
             w.queue_draw()
@@ -845,7 +932,7 @@ class Anwendung(object):
 
     def hud_reihenfolge_setzen(self, liste):
         self.einstellungen["hud_auswahl"] = list(liste)
-        einstellungen_speichern(self.einstellungen)
+        self.jetzt_speichern()
         auswahl = set(liste)
         for k, it in self.zeilen.items():
             self.speicher.set_value(it, 8, k in auswahl)
@@ -856,6 +943,7 @@ class Anwendung(object):
         if eintrag.get_active():
             self.intervall = sek
             self.einstellungen["intervall"] = sek
+            self.speichern()
             self._timer_starten()
 
     def _timer_starten(self):
@@ -1003,6 +1091,7 @@ class Anwendung(object):
         spalte.add_attribute(hud, "visible", 6)
         self.baum.append_column(spalte)
         namen = ("Sensor", "Aktuell", "Minimum", "Maximum", "Durchschnitt")
+        breiten = self.einstellungen.get("spalten") or []
         for i, titel in enumerate(namen):
             zelle = Gtk.CellRendererText()
             if i > 0:
@@ -1015,6 +1104,9 @@ class Anwendung(object):
                 spalte.set_expand(True)
             else:
                 spalte.set_min_width(110)
+            if i < len(breiten) and isinstance(breiten[i], int) and breiten[i] > 0:
+                spalte.set_fixed_width(breiten[i])     # vom Benutzer gezogene Spaltenbreite
+            spalte.connect("notify::fixed-width", lambda *a: self.speichern())
             self.baum.append_column(spalte)
         self.baum.connect("row-activated", self._zeile_aktiviert)
         self.baum.connect("button-press-event", self._baum_klick)
@@ -1071,6 +1163,7 @@ class Anwendung(object):
         if not neu and k in auswahl:
             auswahl.remove(k)
         self.einstellungen["hud_auswahl"] = auswahl
+        self.speichern()
         if self.hud:
             self.hud.neu_aufbauen()
         if self.ordnen and self.ordnen.get_visible():
@@ -1083,6 +1176,7 @@ class Anwendung(object):
         s = self.sammler.sensor(self.filter.get_value(it, 5))
         if s:
             self.diagramme.append(Diagrammfenster(self, s))
+            self.verlaeufe_merken()
 
     def _baum_klick(self, baum, ereignis):
         if ereignis.button != 3:
@@ -1138,6 +1232,10 @@ class Anwendung(object):
         rechts.add(tabelle)
         teiler.pack1(links, False, False)
         teiler.pack2(rechts, True, False)
+        if isinstance(self.einstellungen.get("hardware_teiler"), int):
+            teiler.set_position(self.einstellungen["hardware_teiler"])
+        teiler.connect("notify::position", lambda *a: self.speichern())
+        self.hw_teiler = teiler
         self._hw_fuellen()
         return teiler
 
@@ -1212,10 +1310,115 @@ class Anwendung(object):
             self.einstellungen["hud_auswahl"] = a
         return a
 
-    def position_speichern(self, pos):
-        if pos:
-            self.einstellungen["hud_position"] = list(pos)
+    # --- Einstellungen: alles, was man einstellt oder verschiebt, wird sofort (gebündelt) gespeichert. Beim
+    # Abmelden oder Herunterfahren wird das Programm oft ohne „Fenster schließen“ beendet – dann wäre sonst
+    # alles seit dem Start verloren.
+    def einstellung_setzen(self, werte):
+        for k, v in werte.items():
+            if v is None:
+                self.einstellungen.pop(k, None)
+            else:
+                self.einstellungen[k] = v
+        self.speichern()
+
+    def speichern(self):
+        """Speichert eine halbe Sekunde nach der letzten Änderung (beim Ziehen eines Fensters nicht bei jedem Pixel)."""
+        if self._speichern_id is None:
+            self._speichern_id = GLib.timeout_add(500, self._verzoegert_speichern)
+
+    def _verzoegert_speichern(self):
+        self._speichern_id = None
+        self.jetzt_speichern()
+        return False
+
+    def jetzt_speichern(self):
+        if self._speichern_id is not None:
+            GLib.source_remove(self._speichern_id)
+            self._speichern_id = None
+        self._spalten_merken()
+        self._fenster_merken()
         einstellungen_speichern(self.einstellungen)
+
+    def _fenster_merken(self):
+        # erst beim (verzögerten) Speichern gelesen: Beim Maximieren kommt die neue Größe oft vor der Meldung
+        # „maximiert“ – sonst würde die Bildschirmgröße als normale Fenstergröße gespeichert
+        if self._beendet or getattr(self, "fenster", None) is None or self.fenster.is_maximized():
+            return
+        breite, hoehe = self.fenster.get_size()
+        self.einstellungen["fenster"] = [breite, hoehe]
+        if not ist_wayland():
+            if self._pos_ziel and self.fenster.get_mapped():
+                self._korrektur_messen()
+            x, y = self.fenster.get_position()
+            self.einstellungen["fenster_position"] = [x - self._pos_korrektur[0], y - self._pos_korrektur[1]]
+
+    def _korrektur_messen(self):
+        """Mit Kopfleiste (GTK zeichnet den Rahmen selbst) liefert get_position() je nach Fenstermanager einige
+        Pixel mehr, als move() vor dem Anzeigen bekommen hat. Ohne Ausgleich wanderte das Fenster bei jedem Start
+        ein Stück. Gemessen wird einmal, beim ersten Speichern nach dem Anzeigen."""
+        ziel, self._pos_ziel = self._pos_ziel, None
+        x, y = self.fenster.get_position()
+        dx, dy = x - ziel[0], y - ziel[1]
+        if abs(dx) <= 64 and abs(dy) <= 64:
+            self._pos_korrektur = (dx, dy)
+
+    def _fenster_veraendert(self, *a):
+        self.speichern()
+        return False
+
+    def _fenster_zustand(self, fenster_, ereignis):
+        maximiert = bool(ereignis.new_window_state & Gdk.WindowState.MAXIMIZED)
+        if maximiert != self._maximiert:
+            self._maximiert = maximiert
+            self.einstellungen["fenster_maximiert"] = maximiert
+            self.speichern()
+        return False
+
+    def _seite_merken(self):
+        seite = self.stapel.get_visible_child_name()
+        if seite and seite != self.einstellungen.get("seite"):
+            self.einstellungen["seite"] = seite
+            self.speichern()
+
+    def _spalten_merken(self):
+        baum = getattr(self, "baum", None)
+        if baum is None:
+            return
+        breiten = [s.get_fixed_width() for s in baum.get_columns()[1:]]
+        if any(b > 0 for b in breiten):
+            self.einstellungen["spalten"] = breiten
+        if getattr(self, "hw_teiler", None) is not None and self.hw_teiler.get_position() > 0:
+            self.einstellungen["hardware_teiler"] = self.hw_teiler.get_position()
+
+    def verlaeufe_merken(self):
+        if self._beendet:
+            return False
+        self.einstellungen["verlauf_fenster"] = [d.zustand() for d in self.diagramme
+                                                 if d.get_visible() and not d.geschlossen]
+        self.speichern()
+        return False
+
+    def _verlaeufe_oeffnen(self, liste):
+        for z in liste[:12]:
+            s = self.sammler.sensor(z.get("kennung")) if isinstance(z, dict) else None
+            if s:
+                self.diagramme.append(Diagrammfenster(self, s, z))
+        self.fenster.present()
+
+    def _signale_abfangen(self):
+        """Beim Herunterfahren schickt das System SIGTERM: Einstellungen noch speichern, dann sauber beenden."""
+        if not hasattr(GLib, "unix_signal_add"):
+            return
+        import signal
+
+        def ende(*a):
+            self._beenden()
+            return False
+        for nummer in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            try:
+                GLib.unix_signal_add(GLib.PRIORITY_HIGH, nummer, ende)
+            except Exception:  # noqa – sehr alte PyGObject-Versionen
+                pass
 
     def hauptfenster_zeigen(self):
         """Holt das (evtl. minimierte) Hauptfenster nach vorn. Unter GNOME/Wayland verweigert der Compositor
@@ -1244,7 +1447,9 @@ class Anwendung(object):
             self.hud = None
         if self.hud_knopf.get_active() != an:
             self.hud_knopf.set_active(an)
-        self.einstellungen["hud_aktiv"] = an
+        if not self._beendet:
+            self.einstellungen["hud_aktiv"] = an
+            self.speichern()
 
     def _hud_diagnose(self):
         if self.hud and isinstance(self.hud, ExternesHud):
@@ -1386,11 +1591,12 @@ class Anwendung(object):
         return self.info
 
     def _beenden(self, *a):
+        if self._beendet:
+            return False
         if self.protokoll:
             self.protokoll.schliessen()
-        breite, hoehe = self.fenster.get_size()
-        self.einstellungen["fenster"] = [breite, hoehe]
-        einstellungen_speichern(self.einstellungen)
+        self.jetzt_speichern()
+        self._beendet = True      # ab hier ändern schließende Fenster (HUD, Verläufe) die Einstellungen nicht mehr
         Gtk.main_quit()
         return False
 
@@ -1440,7 +1646,7 @@ class Selbsttest(object):
         self.fotos = fotos
         self.ergebnisse = []
         self.schritte = [self.kopfzeile, self.dateidialog, self.info_ueber_menue, self.info_zweimal, self.hud_an,
-                         self.hud_ordnen, self.hud_knopf, self.hud_doppelklick] + \
+                         self.hud_ordnen, self.hud_knopf, self.einstellungen_merken, self.hud_doppelklick] + \
             [lambda n=n: self.schema(n) for n in aussehen.SCHEMATA] + [self.diagramm, self.schema_zurueck,
                                                                         self.sprache_en, self.sprache_en_pruefen,
                                                                         self.sprache_en_fenster, self.sprache_de, self.ende]
@@ -1648,6 +1854,35 @@ class Selbsttest(object):
         aus = self.app.hud is None
         k.clicked()
         self.pruefe("HUD-Knopf schaltet aus und wieder an", aus and self.app.hud is not None)
+
+    def einstellungen_merken(self):
+        """Was man einstellt oder verschiebt, steht ohne Beenden in der Einstellungsdatei – auch das, was das HUD
+        im eigenen Prozess ändert, und das Hauptprogramm überschreibt es beim Speichern nicht wieder."""
+        self.pause = 5000
+        app = self.app
+        vorher = einstellungen_laden()
+        schrift = float(app.einstellungen.get("hud_schrift", 1.0))
+        app.hud.test_aendern(0.2, 30, 20)
+        app.stapel.set_visible_child_name("hardware")
+        app.fenster.resize(1250, 820)
+
+        def pruefen():
+            app.jetzt_speichern()          # wie jede spätere Änderung im Hauptprogramm
+            datei = einstellungen_laden()
+            self.pruefe("HUD-Schriftgröße wird sofort gespeichert", abs(float(datei.get("hud_schrift", 0)) -
+                                                                       (schrift + 0.2)) < 0.01,
+                        "{} → {}".format(schrift, datei.get("hud_schrift")))
+            self.pruefe("HUD-Position wird gespeichert und vom Hauptprogramm nicht überschrieben",
+                        datei.get("hud_position") and datei.get("hud_position") != vorher.get("hud_position"),
+                        "{} → {}".format(vorher.get("hud_position"), datei.get("hud_position")))
+            self.pruefe("Zuletzt gezeigte Seite wird gespeichert", datei.get("seite") == "hardware")
+            self.pruefe("Fenstergröße wird ohne Beenden gespeichert", datei.get("fenster") == list(app.fenster.get_size())
+                        and datei.get("fenster") != vorher.get("fenster"),
+                        "{} → {}".format(vorher.get("fenster"), datei.get("fenster")))
+            app.hud.test_aendern(-0.2, 0, 0)
+            app.stapel.set_visible_child_name("uebersicht")
+            return False
+        GLib.timeout_add(3000, pruefen)
 
     def diagramm(self):
         s = next(iter(self.app.sammler.alle_sensoren()))

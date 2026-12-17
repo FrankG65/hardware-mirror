@@ -1,5 +1,20 @@
 # Änderungen
 
+## 1.0.0 – 17.12.2026
+
+- Nach einem Neustart sieht alles aus wie vorher. Gemerkt werden: Größe, Position und Maximierung des Hauptfensters,
+  die zuletzt gezeigte Seite, Spaltenbreiten der Sensortabelle, die Teilung der Seite „Hardware“, offene
+  Verlaufsfenster mit Größe und Position, beim HUD Position, Schriftgröße, Auswahl und Reihenfolge
+- Gespeichert wird sofort nach jeder Änderung (nicht erst beim Schließen) und über eine Zwischendatei. So bleibt alles
+  erhalten, auch wenn der Rechner heruntergefahren wird, während das Programm noch offen ist
+- Fehler behoben: Unter GNOME/Wayland ging die HUD-Position nach dem Beenden verloren, weil das Hauptprogramm die vom
+  HUD-Prozess gespeicherte Position mit seinem älteren Stand überschrieb. Jetzt meldet das HUD Änderungen ans
+  Hauptprogramm, das allein die Datei schreibt
+- Die Schriftgröße des HUD („Schrift größer/kleiner“) wird gespeichert
+- Unter GNOME/Wayland bestimmt der Desktop, wo das Hauptfenster erscheint (Wayland erlaubt Programmen das nicht);
+  Größe, Maximierung und alles andere werden auch dort wiederhergestellt
+- Selbsttest um vier Prüfungen zum Speichern erweitert
+
 ## 0.4.0 – 11.12.2026
 
 - Neuer Name: **Hardware-Mirror** (Arbeitsnamen zuvor „Hardwareblick“ und kurz „HardMon“); Befehl `hardware-mirror`,

@@ -1,5 +1,20 @@
 # Changes
 
+## 1.0.0 – 2026-12-17
+
+- Everything looks the same after a restart. Remembered: size, position and maximised state of the main window, the
+  last page shown, column widths of the sensor table, the split of the “Hardware” page, open history windows with size
+  and position, and for the HUD its position, font size, selection and order
+- Settings are saved right after every change (not only when closing) and via a temporary file, so nothing is lost
+  even if the computer is shut down while the program is still open
+- Fixed: on GNOME/Wayland the HUD position was lost after quitting because the main program overwrote the position
+  saved by the HUD process with its older copy. The HUD now reports changes to the main program, which alone writes
+  the file
+- The HUD font size (“Larger/Smaller font”) is saved
+- On GNOME/Wayland the desktop decides where the main window appears (Wayland does not allow programs to do this);
+  size, maximised state and everything else are restored there too
+- Self-test extended by four checks for saving
+
 ## 0.4.0 – 2026-12-11
 
 - New name: **Hardware-Mirror** (working names before: “Hardwareblick” and briefly “HardMon”); command
