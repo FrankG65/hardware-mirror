@@ -41,6 +41,8 @@ EN = {
     "Administrator-Daten laden (RAM-Module, SMART) …": "Load administrator data (memory modules, SMART) …",
     "Minimum/Maximum zurücksetzen": "Reset minimum/maximum", "Sensoren neu suchen": "Rescan sensors",
     "HUD-Werte anordnen …": "Arrange HUD values …", "Farbschema": "Colour scheme",
+    "Fensterposition merken (über XWayland)": "Remember window position (via XWayland)",
+    "Gilt ab dem nächsten Start von Hardware-Mirror.": "Takes effect the next time Hardware-Mirror starts.",
     "Über Hardware-Mirror": "About Hardware-Mirror", "Messabstand {} s": "Interval {} s",
     "Kleines Fenster mit ausgewählten Werten über allen anderen Fenstern":
         "Small window with selected values on top of all other windows",

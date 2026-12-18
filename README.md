@@ -13,7 +13,7 @@ compiling on **Ubuntu 16.04 to 26.04** and **Debian 10 to 13**.
 * CSV log, HUD window on top of all windows (movable, arrangeable values), file for MangoHud
 * English and German – one button switches without restart; six colour schemes
 * Looks the same after a restart: window size and position, open history charts, last page, column widths,
-  HUD position, font size and order are remembered (on GNOME/Wayland the desktop places the main window itself)
+  HUD position, font size and order are remembered (on Wayland via the menu option “Remember window position (via XWayland)”)
 * Only reads, changes nothing. Licence: MIT
 
 Documentation (PDF): [English](docs/Hardware-Mirror-Documentation.pdf) · [Deutsch](docs/Hardware-Mirror-Dokumentation.pdf)
@@ -21,7 +21,7 @@ Documentation (PDF): [English](docs/Hardware-Mirror-Documentation.pdf) · [Deuts
 ### Installation
 
 ```bash
-sudo apt install ./hardware-mirror_1.0.0_all.deb
+sudo apt install ./hardware-mirror_1.0.1_all.deb
 hardware-mirror
 ```
 
@@ -69,8 +69,8 @@ lauffähig auf **Ubuntu 16.04 bis 26.04** und **Debian 10 bis 13**.
 * CSV-Protokoll, HUD-Fenster über allen Fenstern (verschiebbar, Werte frei anordnen), Datei für MangoHud
 * Deutsch und Englisch – ein Knopf schaltet ohne Neustart um; sechs Farbschemata
 * Nach einem Neustart sieht alles aus wie vorher: Fenstergröße und -position, offene Verlaufsfenster, zuletzt
-  gezeigte Seite, Spaltenbreiten, HUD-Position, -Schriftgröße und -Reihenfolge werden gemerkt (unter GNOME/Wayland
-  platziert der Desktop das Hauptfenster selbst)
+  gezeigte Seite, Spaltenbreiten, HUD-Position, -Schriftgröße und -Reihenfolge werden gemerkt (unter Wayland über
+  die Menü-Option „Fensterposition merken (über XWayland)“)
 * Liest nur, verändert nichts. Lizenz: MIT
 
 Dokumentation (PDF): [Deutsch](docs/Hardware-Mirror-Dokumentation.pdf) · [English](docs/Hardware-Mirror-Documentation.pdf)
@@ -78,7 +78,7 @@ Dokumentation (PDF): [Deutsch](docs/Hardware-Mirror-Dokumentation.pdf) · [Engli
 ### Installation
 
 ```bash
-sudo apt install ./hardware-mirror_1.0.0_all.deb
+sudo apt install ./hardware-mirror_1.0.1_all.deb
 hardware-mirror
 ```
 

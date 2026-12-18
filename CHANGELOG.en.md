@@ -1,5 +1,13 @@
 # Changes
 
+## 1.0.1 – 2026-12-18
+
+- Fixed: the tooltips shown when hovering over the header bar buttons were unreadable in the colour schemes (light
+  text on a light background). They now have strong contrast in every scheme
+- New for GNOME/Wayland: menu → “Remember window position (via XWayland)”. Wayland does not let programs set their
+  window position; via XWayland the main window reappears at the same place after a restart (takes effect on the next
+  start)
+
 ## 1.0.0 – 2026-12-17
 
 - Everything looks the same after a restart. Remembered: size, position and maximised state of the main window, the

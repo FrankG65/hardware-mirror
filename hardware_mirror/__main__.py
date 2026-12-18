@@ -117,6 +117,21 @@ def gespeicherte_sprache():
     return None
 
 
+def xwayland_auf_wunsch():
+    """Menü „Fensterposition merken (über XWayland)“: Unter Wayland darf ein Programm seine Fensterposition nicht
+    setzen. Auf Wunsch läuft das Hauptfenster deshalb über XWayland – dann merkt es sich seine Stelle wie unter X11.
+    Muss vor dem Laden von GTK geschehen."""
+    if os.environ.get("GDK_BACKEND") or not os.environ.get("WAYLAND_DISPLAY") or not os.environ.get("DISPLAY"):
+        return
+    basis = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    try:
+        with open(os.path.join(basis, "hardware-mirror", "einstellungen.json"), "r", encoding="utf-8") as f:
+            if json.load(f).get("xwayland"):
+                os.environ["GDK_BACKEND"] = "x11"
+    except (OSError, IOError, ValueError):
+        pass
+
+
 def utf8_ausgabe():
     """Ältere Python-Versionen (3.5/3.6) schreiben bei fehlendem oder C-Gebietsschema nur ASCII – dann
     bricht jede Ausgabe mit Umlaut oder Gedankenstrich ab. Deshalb Ausgabe immer als UTF-8."""
@@ -238,6 +253,7 @@ def main(argv=None):
     if args.hud_prozess:
         from . import gui
         return gui.hud_prozess_starten()
+    xwayland_auf_wunsch()
     try:
         from . import gui
     except (ImportError, ValueError) as fehler:

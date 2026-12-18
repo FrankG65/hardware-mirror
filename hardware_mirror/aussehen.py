@@ -40,6 +40,9 @@ KLASSEN_CSS = """
 .hb-hinweis {{ border-left: 4px solid #c98a12; background-color: alpha(#c98a12, 0.14); }}
 .hb-info {{ background-color: {flaeche}; border: 1px solid {rand}; border-radius: 8px; }}
 .hb-gedimmt {{ color: {gedimmt}; }}
+.tooltip, .tooltip.background {{ background-image: none; background-color: {text}; color: {flaeche};
+                                 border-color: {text}; }}
+.tooltip * {{ color: {flaeche}; }}
 """
 
 HUD_CSS = """
@@ -58,6 +61,9 @@ entry {{ background-image: none; background-color: {flaeche}; color: {text}; bor
 menu, .menu, popover {{ background-color: {flaeche}; color: {text}; }}
 menuitem:hover {{ background-color: {akzent}; color: {akzent_text}; }}
 scrolledwindow, paned > separator {{ border-color: {rand}; }}
+tooltip, tooltip.background {{ background-image: none; background-color: {text}; color: {flaeche};
+                               border-color: {text}; box-shadow: none; text-shadow: none; }}
+tooltip label, tooltip * {{ color: {flaeche}; text-shadow: none; }}
 *:link, *:visited, button.link label, button.link:visited label {{ color: {akzent}; }}
 """
 

@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.0.1 – 18.12.2026
+
+- Fehler behoben: Die Hinweise (Tooltips) beim Darüberfahren mit der Maus über die Knöpfe der Kopfleiste waren
+  in den Farbschemata unleserlich (helle Schrift auf hellem Grund). Sie erscheinen jetzt in jedem Schema kontrastreich
+- Neu für GNOME/Wayland: Menü → „Fensterposition merken (über XWayland)“. Wayland erlaubt Programmen nicht, ihre
+  Fensterposition zu setzen; über XWayland erscheint das Hauptfenster nach dem Neustart wieder an derselben Stelle
+  (gilt ab dem nächsten Start)
+
 ## 1.0.0 – 17.12.2026
 
 - Nach einem Neustart sieht alles aus wie vorher. Gemerkt werden: Größe, Position und Maximierung des Hauptfensters,

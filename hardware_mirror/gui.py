@@ -73,6 +73,11 @@ def einstellungen_speichern(daten):
         pass
 
 
+def wayland_sitzung():
+    """Läuft die Sitzung unter Wayland (egal, ob dieser Prozess selbst über XWayland läuft)?"""
+    return bool(os.environ.get("WAYLAND_DISPLAY")) or os.environ.get("XDG_SESSION_TYPE") == "wayland"
+
+
 def ist_wayland():
     """Läuft dieses Programm (dieser Prozess) als Wayland-Fenster? Dann darf es seine Fensterposition weder
     abfragen noch setzen – das entscheidet allein der Compositor (GNOME, KDE …)."""
@@ -783,6 +788,12 @@ class Anwendung(object):
             self.schema_knoepfe[name] = r
         schema_eintrag.set_submenu(schema_menue)
         menue.append(schema_eintrag)
+        if wayland_sitzung():
+            # Wayland lässt Programme ihre Fensterposition nicht setzen. Über XWayland geht es (wie beim HUD).
+            xw = Gtk.CheckMenuItem(label=tr("Fensterposition merken (über XWayland)"))
+            xw.set_active(bool(self.einstellungen.get("xwayland")))
+            xw.connect("toggled", self._xwayland_gewaehlt)
+            menue.append(xw)
         menue.append(Gtk.SeparatorMenuItem())
         gruppe = None
         for sek in (0.5, 1.0, 2.0, 5.0):
@@ -908,6 +919,11 @@ class Anwendung(object):
         aktuell = self.fenster.get_size()
         if aktuell[0] < breite:
             self.fenster.resize(breite, aktuell[1])
+
+    def _xwayland_gewaehlt(self, eintrag):
+        self.einstellungen["xwayland"] = eintrag.get_active()
+        self.jetzt_speichern()
+        GLib.idle_add(lambda: (self._meldung(tr("Gilt ab dem nächsten Start von Hardware-Mirror.")), False)[1])
 
     def _schema_gewaehlt(self, eintrag, name):
         if eintrag.get_active():
