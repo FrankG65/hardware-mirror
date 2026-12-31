@@ -16,12 +16,13 @@ compiling on **Ubuntu 16.04 to 26.04** and **Debian 10 to 13**.
   HUD position, font size and order are remembered (on Wayland via the menu option “Remember window position (via XWayland)”)
 * Only reads, changes nothing. Licence: MIT
 
-Documentation (PDF): [English](docs/Hardware-Mirror-Documentation.pdf) · [Deutsch](docs/Hardware-Mirror-Dokumentation.pdf)
+**Quick guide (PDF, 7 pages with pictures):** [English](docs/Hardware-Mirror-Quick-Guide.pdf) · [Deutsch](docs/Hardware-Mirror-Kurzanleitung.pdf)  
+Full documentation (PDF): [English](docs/Hardware-Mirror-Documentation.pdf) · [Deutsch](docs/Hardware-Mirror-Dokumentation.pdf)
 
 ### Installation
 
 ```bash
-sudo apt install ./hardware-mirror_1.0.1_all.deb
+sudo apt install ./hardware-mirror_1.0.2_all.deb
 hardware-mirror
 ```
 
@@ -73,12 +74,13 @@ lauffähig auf **Ubuntu 16.04 bis 26.04** und **Debian 10 bis 13**.
   die Menü-Option „Fensterposition merken (über XWayland)“)
 * Liest nur, verändert nichts. Lizenz: MIT
 
-Dokumentation (PDF): [Deutsch](docs/Hardware-Mirror-Dokumentation.pdf) · [English](docs/Hardware-Mirror-Documentation.pdf)
+**Kurzanleitung (PDF, 7 Seiten mit Bildern):** [Deutsch](docs/Hardware-Mirror-Kurzanleitung.pdf) · [English](docs/Hardware-Mirror-Quick-Guide.pdf)  
+Ausführliche Dokumentation (PDF): [Deutsch](docs/Hardware-Mirror-Dokumentation.pdf) · [English](docs/Hardware-Mirror-Documentation.pdf)
 
 ### Installation
 
 ```bash
-sudo apt install ./hardware-mirror_1.0.1_all.deb
+sudo apt install ./hardware-mirror_1.0.2_all.deb
 hardware-mirror
 ```
 

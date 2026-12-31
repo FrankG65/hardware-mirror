@@ -816,18 +816,19 @@ class Anwendung(object):
         self.protokoll_knopf = Gtk.ToggleButton(label=tr("Protokoll"))
         self.protokoll_knopf.set_tooltip_text(tr("Alle Sensorwerte fortlaufend als CSV-Datei speichern"))
         self.protokoll_knopf.connect("toggled", self._protokoll_umschalten)
-        kopf.pack_start(self.protokoll_knopf)
-        marke = Gtk.Box(spacing=2)
+        marke = Gtk.Box(spacing=8)
         marke.get_style_context().add_class("hb-leiste")
         name = Gtk.Label()
         name.set_markup("<b>{}</b> {}".format(NAME, VERSION))
-        name.set_margin_start(10) if hasattr(name, "set_margin_start") else None
+        name.set_margin_start(14) if hasattr(name, "set_margin_start") else None
         marke.pack_start(name, False, False, 0)
         self.autor_link = Gtk.LinkButton.new_with_label(fenster.AUTOR_SEITE, "FrankG65")
         self.autor_link.set_relief(Gtk.ReliefStyle.NONE)
         self.autor_link.set_tooltip_text(fenster.AUTOR_SEITE)
         marke.pack_start(self.autor_link, False, False, 0)
+        # Reihenfolge links: Programmname und Autor (eingerückt), dann die Knöpfe
         kopf.pack_start(marke)
+        kopf.pack_start(self.protokoll_knopf)
         self.sprach_knopf = Gtk.Button(label="English" if not sprache.englisch() else "Deutsch")
         self.sprach_knopf.set_tooltip_text(tr("Sprache: Deutsch – auf Englisch umschalten") if not sprache.englisch()
                                            else tr("Sprache: Englisch – auf Deutsch umschalten"))
@@ -975,8 +976,9 @@ class Anwendung(object):
         box.pack_start(_label(tr("Live-Werte"), "hb-abschnitt"), False, False, 0)
         self.kachel_box = Gtk.FlowBox()
         self.kachel_box.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.kachel_box.set_max_children_per_line(4)
-        self.kachel_box.set_min_children_per_line(2)
+        # immer drei je Zeile: CPU | GPU | Arbeitsspeicher und Laufwerk
+        self.kachel_box.set_max_children_per_line(3)
+        self.kachel_box.set_min_children_per_line(3)
         self.kachel_box.set_column_spacing(10)
         self.kachel_box.set_row_spacing(10)
         self.kachel_box.set_homogeneous(True)
@@ -1015,7 +1017,6 @@ class Anwendung(object):
         wahl.append(("CPU-Auslastung", finde(lambda g: g.kennung == "system:cpu", ["CPU-Auslastung gesamt"])))
         wahl.append(("CPU-Takt (höchster Kern)", finde(lambda g: g.kennung == "system:cpu",
                                                        ["Kerntakt (höchster Kern)", "Kerntakt (Durchschnitt)"])))
-        wahl.append(("Arbeitsspeicher", finde(lambda g: g.kennung == "system:ram", ["Auslastung"])))
         gpus = [g for g in gs if g.kennung.startswith("gpu:")]
         if gpus:
             haupt = max(gpus, key=lambda g: len(g.sensoren))
@@ -1023,6 +1024,7 @@ class Anwendung(object):
             wahl.append(("GPU-Temperatur", finde(lambda g: g is haupt, ["GPU-Hotspot", "GPU-Temperatur", "GPU (Rand)"])))
             wahl.append(("GPU-Auslastung", finde(lambda g: g is haupt, ["GPU-Auslastung"])))
             wahl.append(("GPU-Leistung", finde(lambda g: g is haupt, ["Leistung (PPT)", "Leistung"])))
+        wahl.append(("Arbeitsspeicher", finde(lambda g: g.kennung == "system:ram", ["Auslastung"])))
         laufwerke = [g for g in gs if g.kennung.startswith("disk:")]
         heiss = None
         for g in laufwerke:

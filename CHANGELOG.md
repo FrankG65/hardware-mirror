@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.0.2 – 31.12.2026
+
+- Übersicht: Die Live-Werte stehen jetzt immer zu dritt in fester Ordnung – CPU-Temperatur, CPU-Auslastung, CPU-Takt;
+  GPU-Temperatur, GPU-Auslastung, GPU-Leistung; Arbeitsspeicher, Laufwerk-Temperatur
+- Kopfzeile: Programmname, Version und der Link „FrankG65“ stehen jetzt ganz links, danach folgen die Knöpfe
+- Neue bebilderte Kurzanleitung als PDF auf Deutsch und Englisch (`docs/`)
+
 ## 1.0.1 – 18.12.2026
 
 - Fehler behoben: Die Hinweise (Tooltips) beim Darüberfahren mit der Maus über die Knöpfe der Kopfleiste waren

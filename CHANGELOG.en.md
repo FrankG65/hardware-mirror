@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.2 – 2026-12-31
+
+- Overview: the live values now always appear three per row in a fixed order – CPU temperature, CPU load, CPU clock;
+  GPU temperature, GPU load, GPU power; memory, drive temperature
+- Header bar: program name, version and the “FrankG65” link are now on the far left, followed by the buttons
+- New illustrated quick guide as PDF in English and German (`docs/`)
+
 ## 1.0.1 – 2026-12-18
 
 - Fixed: the tooltips shown when hovering over the header bar buttons were unreadable in the colour schemes (light
